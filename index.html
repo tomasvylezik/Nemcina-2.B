@@ -209,6 +209,8 @@ button:active:not(:disabled){transform:translateY(3px)}
 @media(max-width:700px){.hole{min-height:84px}.gc span{font-size:40px}}
 .muteB{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;background:var(--tom);color:#fff;font-weight:700;border-radius:999px;padding:0 22px;min-height:56px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:17px}
 select.nm{min-height:52px;border-radius:16px;padding:0 12px;background:var(--card);color:var(--ink);border:3px solid var(--sun);font:inherit}
+#wt svg{height:1.4em;width:auto;max-width:100%;vertical-align:middle}
+.mL svg{height:1.4em;width:auto;max-width:100%;vertical-align:middle}.gc span svg{height:1.1em;width:auto;display:block}
 </style>
 </head>
 <body>
@@ -289,6 +291,7 @@ function voiceWarn(){
 setTimeout(()=>{lv();voiceWarn()},2500);
 const say=(t)=>talk([[t,'de']]);
 function soundTest(){
+  nav('sound');
   stopGame();cur=null;lv();
   const L={de:['🇩🇪 Němčina','Hallo! Ich bin Fritz, der Fuchs.','de-DE'],cs:['🇨🇿 Čeština','Ahoj, já jsem lišák Fritz.','cs-CZ']};
   const vs=l=>voices.filter(v=>vLang(v).startsWith(l));
@@ -332,8 +335,26 @@ function addStar(n=1){S.stars+=n;const t=today();S.days[t]=(S.days[t]||0)+n;save
 function logH(o){o.d=today();o.at=Date.now();S.hist.push(o);if(S.hist.length>400)S.hist=S.hist.slice(-400);if(!S.days[o.d])S.days[o.d]=0;save();setTimeout(checkBadges,1500)}
 let cur=null,mode='learn',idx=0;
 
+/* ---------- tlačítko Zpět v prohlížeči/telefonu ---------- */
+let NAVK='home',popping=false,HIST=true;
+function nav(k){ // zapíše obrazovku do historie; překreslení téže obrazovky nic nepřidá
+  if(k===NAVK)return;NAVK=k;if(popping)return;
+  try{history.pushState({k},'')}catch(e){HIST=false}}
+function openTopic(id,m){const t=T.find(x=>x.id===id);if(!t)return home();cur=t;mode=m||'learn';idx=0;topic()}
+function backToTopic(){if(HIST)history.back();else if(cur)openTopic(cur.id)}
+const BACKB='<div class="row" style="justify-content:flex-start;margin:0 0 12px"><button class="mode" data-back="1">◀ Zpět k tématu</button></div>';
+try{history.replaceState({k:'home'},'')}catch(e){HIST=false}
+window.addEventListener('popstate',e=>{
+  const k=(e.state&&e.state.k)||'home',[a,id]=k.split(':');try{if(SY)SY.cancel()}catch(x){}
+  popping=true;
+  try{if(a==='t'||a==='v')openTopic(id);   // rozehraná hra se po Zpět nespouští znovu, ukáže se její rozcestník
+    else if(k==='g:race')raceStart();else if(a==='g')herna();
+    else ({home,herna,boards,progress,who:whoPanel,account,class:classBoard,sound:soundTest}[k]||home)()}
+  finally{popping=false}
+  window.scrollTo(0,0)});
+
 function home(){
-  stopGame();cur=null;const tab=S.tab||2;
+  nav('home');stopGame();cur=null;const tab=S.tab||2;
   app.innerHTML=`<section class="hero">${FOX}<div><h2>Ahoj! Já jsem lišák Fritz.</h2><p>Vyber si svou třídu. Každá třída má základní témata a k tomu něco navíc. Za každou správnou odpověď dostaneš hvězdičku ⭐ a za vyhraný kvíz samolepku do alba.</p></div></section>
   ${goalCard()}
   <div class="feat"><button class="fb r" id="fHerna" style="background:var(--das);box-shadow:0 6px 0 #146b39"><span class="em">🎮</span><b>Herna</b><small>13 her, úkol dne, opakování chyb a odznaky</small></button><button class="fb r" id="fRace"><span class="em">🏁</span><b>Soutěž s časem</b><small>60 sekund, vyber třídu 2–4. Překonáš rekord?</small></button><button class="fb" id="fBoards" style="background:var(--sky);color:#fff;box-shadow:0 6px 0 #1f5fb0"><span class="em">🏆</span><b>Žebříčky</b><small>Rekordy ve všech hrách a žebříček třídy</small></button><button class="fb" id="fProg"><span class="em">📈</span><b>Můj pokrok</b><small>Hvězdy po dnech, známky z testů</small></button></div>
@@ -351,6 +372,7 @@ function home(){
   app.querySelectorAll('.topic').forEach(b=>b.onclick=()=>{cur=T[+b.dataset.t];mode='learn';idx=0;topic();talk([[cur.cz,'cs'],[cur.de,'de'],['Poslechni si slovo a zopakuj ho nahlas.','cs'],[cur.w[0][0],'de'],[cur.w[0][1],'cs']])});
 }
 function topic(){
+  stopGame();nav((mode==='veta'||mode==='krizovka'?'v:':'t:')+cur.id);
   app.innerHTML=`<h2 class="t">${cur.em} ${cur.cz} <small style="color:var(--mute);font-size:.6em">${cur.de}</small></h2><p class="cz" style="margin:4px 0 0">${cur.lk?`📘 ${cur.lv}. třída · základ`:`⭐ ${cur.lv}. třída · nad rámec`}</p>
   <div class="modes">${[['learn','📖 Učíme se'],['quiz','🎯 Kvíz'],['mem','🃏 Pexeso'],['veta','✏️ Věty'],['krizovka','🧩 Křížovka'],['speak','🎤 Mluv'],['test','📝 Test']].filter(([m])=>m==='veta'?sentFor([cur.id]).length>0:m==='krizovka'?crossWords([cur]).length>=4:true).map(([m,l])=>`<button class="mode ${mode==m?'on':''}" data-m="${m}">${l}</button>`).join('')}</div><div id="stage"></div>`;
   app.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{mode=b.dataset.m;idx=0;topic();modeHelp()});
@@ -392,7 +414,7 @@ function quiz(){
   st.querySelector('#sp').onclick=()=>talk([['Kde je','cs'],[w[0],'de']]);
   st.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.i];
     if(o===w){b.classList.add('ok');if(!Q.miss){Q.ok++;addStar();rvHit(w)}confetti(12);talk([[rnd(PRAISE),'de'],[rnd(CZP)+' '+w[1]+' je '+w[0]+'.','cs']]);
-      st.querySelectorAll('.ch').forEach(x=>x.disabled=true);setTimeout(()=>{Q.i++;quiz()},1300)}
+      st.querySelectorAll('.ch').forEach(x=>x.disabled=true);Q.i++;setTimeout(()=>{if(st.isConnected)quiz()},1300)}
     else{Q.miss=true;rvMiss(w);b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');talk([['Nein, das ist '+o[0]+'.','de'],['To je '+o[1]+'. Zkus to ještě jednou!','cs'],[w[0],'de']])}});
   talk([[Q.i===0?'Poslouchej a ťukni na správný obrázek. Kde je':'Kde je','cs'],[w[0],'de']]);
 }
@@ -422,7 +444,7 @@ function qHTML(q){
   const w=q.w;
   if(q.kind==='pic')return `<p class="q">Kde je… <span class="word" style="font-size:inherit">${wordHTML(w[0])}</span>? <button class="big say" id="sp" style="min-height:48px">🔊</button></p><div class="choices">${q.opts.map((o,i)=>`<button class="ch" data-i="${i}" aria-label="${esc(o[1])}">${o[2]}</button>`).join('')}</div>`;
   if(q.kind==='word')return `<p class="q">Jak se to řekne německy?</p><div class="pic" style="font-size:110px">${w[2]}</div><div class="opts">${q.opts.map((o,i)=>`<button class="ow" data-i="${i}">${wordHTML(o[0])}</button>`).join('')}</div>`;
-  return `<p class="q">Co znamená česky „${esc(w[1])}“?</p><div class="opts">${q.opts.map((o,i)=>`<button class="ow" data-i="${i}">${wordHTML(o[0])}</button>`).join('')}</div>`;
+  return `<p class="q">Jak se německy řekne „${esc(w[1])}“?</p><div class="opts">${q.opts.map((o,i)=>`<button class="ow" data-i="${i}">${wordHTML(o[0])}</button>`).join('')}</div>`;
 }
 function bindQ(root,q,done,fast){
   const sp=root.querySelector('#sp');if(sp)sp.onclick=()=>say(q.w[0]);
@@ -460,12 +482,13 @@ function test(){
     st.querySelector('#lr').onclick=()=>{mode='learn';idx=0;topic()};st.querySelector('#pg').onclick=progress;return}
   const q=TS.list[TS.i];
   st.innerHTML=`<div class="board">${qHTML(q)}<div class="dots">Otázka ${TS.i+1} / ${TS.list.length}</div></div>`;
-  bindQ(st,q,(ok)=>{if(ok){TS.ok++;addStar()}else TS.bad.push(q.w);setTimeout(()=>{TS.i++;test()},ok?700:1500)});
+  bindQ(st,q,(ok)=>{if(ok){TS.ok++;addStar()}else TS.bad.push(q.w);TS.i++;setTimeout(()=>{if(st.isConnected)test()},ok?700:1500)});
 }
 
 /* ---------- SOUTĚŽ S ČASEM ---------- */
 let RC=null;
 function raceStart(){
+  nav('g:race');
   if(GAME){try{GAME.stop()}catch(e){}GAME=null}cur=null;if(RC&&RC.tm)clearInterval(RC.tm);RC=null;talk([['Soutěž s časem. Napiš jméno, vyber třídu a klikni na Start.','cs']]);
   const names=[...new Set(S.lb.map(e=>e.n))].slice(0,8);
   const best=S.lb.filter(e=>(e.g||'race')==='race'&&entSc(e)===scope())[0];
@@ -500,10 +523,11 @@ function lbTable(me){return lbT('race',me)}
 
 /* ---------- MŮJ POKROK ---------- */
 function progress(){
+  nav('progress');
   stopGame();cur=null;
   const days=[];const d0=new Date();for(let i=13;i>=0;i--){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-i);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days.push([k,S.days[k]||0,d])}
   const mx=Math.max(5,...days.map(x=>x[1]));
-  let streak=0;for(let i=days.length-1;i>=0;i--){if(days[i][1]>0)streak++;else if(i===days.length-1)continue;else break}
+  const streak=streakDays();
   const practiced=Object.keys(S.days).length;
   const tests=S.hist.filter(h=>h.k==='test');
   const per=T.map(t=>{const r=tests.filter(h=>h.t===t.id);const best=r.length?Math.max(...r.map(h=>Math.round(h.ok/h.n*100))):null;const last=r[r.length-1];return {t,best,last,cnt:r.length}});
@@ -605,10 +629,10 @@ function speak(){
   <div class="dots">${SP.i+1} / ${SP.list.length} · správně ${SP.ok}</div></div>`;
   const hd=st.querySelector('#hd'),res=st.querySelector('#res'),mic=st.querySelector('#mic'),fb=st.querySelector('#fb');
   talk([['Řekni německy: '+w[1].replace(/\(.*?\)/g,'')+'. '+(can?'Klikni na červený mikrofon a mluv.':'Řekni to nahlas a rodič to ohodnotí.'),'cs']]);
-  const next=(ok)=>{if(ok){SP.ok++;addStar()}SP.i++;SP.tries=0;setTimeout(speak,ok?1300:200)};
+  const next=(ok)=>{if(ok){SP.ok++;addStar()}SP.i++;SP.tries=0;setTimeout(()=>{if(st.isConnected)speak()},ok?1300:200)};
   const showAns=()=>{res.innerHTML=`<p class="q">Správně je: <span class="word" style="font-size:inherit">${wordHTML(w[0])}</span></p>`;say(w[0])};
   st.querySelector('#hint').onclick=()=>{SP.tries=Math.max(SP.tries,1);say(w[0])};
-  st.querySelector('#skip').onclick=()=>{showAns();setTimeout(()=>next(false),1800)};
+  st.querySelector('#skip').onclick=()=>{showAns();setTimeout(()=>{if(st.isConnected)next(false)},1800)};
   st.querySelector('#yes').onclick=()=>{confetti(12);talk([[rnd(PRAISE),'de']]);next(true)};
   st.querySelector('#no').onclick=()=>{say(w[0])};
   if(!can){mic.disabled=true;mic.style.opacity=.4}
@@ -681,6 +705,7 @@ function endScreen(g,score,line){
   app.querySelector('#again').onclick=()=>startGame(g);app.querySelector('#hr').onclick=herna;
 }
 function herna(){
+  nav('herna');
   stopGame();cur=null;talk([['Vítej v herně. Napiš své jméno, vyber třídu a pak hru.','cs']]);
   const names=[...new Set(S.lb.map(e=>e.n))].slice(0,8);const td=today();
   app.innerHTML=`<h2 class="t">🎮 Herna</h2><p class="cz" style="margin:6px 0 14px">Hraj, sbírej body a překonávej rekordy. Každá hra má svůj žebříček.</p>${playerBar()}
@@ -725,9 +750,10 @@ function goalCard(){const G=goalNow(),L=lvlInfo(),st=streakDays(),rv=rvDue().len
 function bindGoal(){const g=app.querySelector('#glB');if(g)g.onclick=()=>{const o=[5,10,20,30];S.goal=o[(o.indexOf(S.goal||10)+1)%o.length];save();home();talk([['Nový denní cíl: '+S.goal+' hvězdiček.','cs']])};
   const r=app.querySelector('#rvB');if(r)r.onclick=()=>startGame('review')}
 /* --- opakování chyb (Leitnerovy krabičky: 1, 2, 4, 7 dní) --- */
-const dnum=()=>Math.floor(Date.now()/864e5);
-function rvMiss(w){if(!w)return;S.rv=S.rv||{};S.rv[w[0]]={b:0,due:dnum()}}
-function rvHit(w){if(!w||!S.rv||!S.rv[w[0]])return;const r=S.rv[w[0]];r.b++;if(r.b>=4)delete S.rv[w[0]];else r.due=dnum()+[1,1,2,4,7][r.b]}
+const dnum=()=>{const d=new Date();return Math.floor((d-d.getTimezoneOffset()*6e4)/864e5)};   // místní den, ne UTC
+function rvMiss(w){if(!w)return;S.rv=S.rv||{};S.rv[w[0]]={b:0,due:dnum()};save()}
+function rvHit(w){if(!w||!S.rv||!S.rv[w[0]])return;const r=S.rv[w[0]];if(r.due>dnum())return;   // posouvá se jen slovo, které je dnes na řadě
+  r.b++;if(r.b>=5)delete S.rv[w[0]];else r.due=dnum()+[1,1,2,4,7][r.b];save()}
 function rvDue(){const n=dnum();return Object.entries(S.rv||{}).filter(([k,r])=>r.due<=n).map(([k])=>k)}
 function findW(de){for(const t of T){const w=t.w.find(x=>x[0]===de);if(w)return {t,w}}return null}
 function gReview(){
@@ -744,8 +770,9 @@ function gReview(){
   round();GAME={stop:()=>{alive=false}};
 }
 /* ---- 🎨 der, die, das ---- */
+const PLUR=new Set(['die Eltern','die Socken','die Handschuhe','die Haare','die Ferien']);   // množné číslo: „die“ tu neurčuje rod
 function gArt(){
-  const words=poolW().filter(x=>/^(der|die|das) /.test(x.w[0]));let score=0,streak=0,ok=0,n=0,alive=true,lock=false,cw=null;
+  const words=poolW().filter(x=>/^(der|die|das) /.test(x.w[0])&&!PLUR.has(x.w[0]));let score=0,streak=0,ok=0,n=0,alive=true,lock=false,cw=null;
   if(words.length<4){app.innerHTML='<div class="board"><p class="q">V tomhle rozsahu je málo podstatných jmen. Vyber v herně jinou třídu.</p></div>';return}
   app.innerHTML=`<div class="board">${hud('60 s',0)}<div class="timer"><i id="tb" style="width:100%"></i></div><p class="cz" style="margin:6px 0 0">Ťukni na správný člen: der, die, nebo das?</p><div id="aq"></div>
   <div class="artb"><button class="big a-der" data-a="der">der</button><button class="big a-die" data-a="die">die</button><button class="big a-das" data-a="das">das</button></div><p class="cz" id="st"></p></div>`;
@@ -817,7 +844,7 @@ function gGone(){
   round();talk([['Co zmizelo? Zapamatuj si obrázky.','cs']]);GAME={stop:()=>{alive=false;clearTimeout(tm)}};
 }
 
-function startGame(g){stopGame();({race:raceStart,balloon:gBalloon,spell:gSpell,tf:gTF,listen:gListen,memt:gMemT,gap:gGap,cross:gCross,daily:gDaily,art:gArt,whack:gWhack,match:gMatch,gone:gGone,review:gReview})[g]()}
+function startGame(g){stopGame();nav('g:'+g);({race:raceStart,balloon:gBalloon,spell:gSpell,tf:gTF,listen:gListen,memt:gMemT,gap:gGap,cross:gCross,daily:gDaily,art:gArt,whack:gWhack,match:gMatch,gone:gGone,review:gReview})[g]()}
 function hud(left,score,extra){return `<div class="score"><span>⏱ <span id="tl">${left}</span></span><span>${esc(S.name||'')}</span><span>🏅 <span id="sc">${score}</span></span></div>${extra||''}`}
 function countdown(sec,onTick,onEnd){let left=sec;const tm=setInterval(()=>{left--;onTick(left);if(left<=0){clearInterval(tm);onEnd()}},1000);return {stop:()=>clearInterval(tm),get left(){return left}}}
 
@@ -916,14 +943,14 @@ function gMemT(){
   let open=[],found=0,tries=0,lock=false,sec=0;
   app.innerHTML=`<div class="board">${hud('0 s',0)}<p class="q">${t.em} ${esc(t.cz)}: najdi dvojice!</p><div class="mem">${cards.map((c,i)=>`<button class="mc" data-i="${i}" aria-label="Kartička ${i+1}">?</button>`).join('')}</div><div class="dots" id="mi">Pokusy: 0</div></div>`;
   const tm=setInterval(()=>{sec++;const e=app.querySelector('#tl');if(e)e.textContent=sec+' s'},1000);
-  GAME={stop:()=>clearInterval(tm)};
+  let dead=false;GAME={stop:()=>{dead=true;clearInterval(tm)}};
   app.querySelectorAll('.mc').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i;if(lock||b.classList.contains('open')||b.classList.contains('gone'))return;
     b.classList.add('open');b.innerHTML=cards[i].f;say(pairs[cards[i].k][0]);open.push(b);
     if(open.length<2)return;tries++;app.querySelector('#mi').textContent='Pokusy: '+tries;
     const [a,c]=open;open=[];
     if(cards[+a.dataset.i].k===cards[+c.dataset.i].k){found++;addStar();setTimeout(()=>{a.classList.replace('open','gone');c.classList.replace('open','gone')},400);
-      if(found===pairs.length){clearInterval(tm);GAME=null;const score=Math.max(10,200-sec*2-(tries-6)*5);setTimeout(()=>endScreen('memt',score,`Čas ${sec} s · ${tries} pokusů`),900)}}
+      if(found===pairs.length){clearInterval(tm);const score=Math.max(10,200-sec*2-(tries-6)*5);setTimeout(()=>{if(dead)return;GAME=null;endScreen('memt',score,`Čas ${sec} s · ${tries} pokusů`)},900)}}
     else{lock=true;setTimeout(()=>{[a,c].forEach(x=>{x.classList.remove('open');x.textContent='?'});lock=false},1100)}
   });
 }
@@ -1100,13 +1127,13 @@ const SENT=[
 ];
 const sPic=p=>p.startsWith('flag:')?flag(p.slice(5)):p;
 const sentFor=ids=>SENT.filter(x=>ids.includes(x[0]));
-function gapRound(list,{title,onEnd,timed}){
+function gapRound(list,{title,onEnd,timed,back}){
   let i=0,score=0,ok=0;const t0=Date.now();let alive=true;
   function q(){if(!alive)return;
     if(i>=list.length){const sec=Math.round((Date.now()-t0)/1000);onEnd(score+(timed?Math.max(0,list.length*8-sec):0),ok,sec);return}
     const x=list[i],opts=shuffle([x[2],...x[3]]);let tries=0;
     const html=esc(x[1]).replace('___','<span class="gap" id="gp">?</span>');
-    app.innerHTML=`<div class="board"><div class="score"><span>${esc(title)}</span><span>${i+1} / ${list.length}</span><span>🏅 ${score}</span></div>
+    app.innerHTML=`${back?BACKB:''}<div class="board"><div class="score"><span>${esc(title)}</span><span>${i+1} / ${list.length}</span><span>🏅 ${score}</span></div>
     <div class="pic" style="font-size:clamp(80px,18vw,120px)">${sPic(x[5])}</div><p class="sent">${html}</p><p class="cz">${esc(x[4])}</p>
     <div class="opts">${opts.map((o,k)=>`<button class="ow" data-k="${k}">${esc(o)}</button>`).join('')}</div><div class="row"><button class="big say" id="sp">🔊 Přečti větu</button><button class="big say" id="gmic">🎤 Řekni slovo</button></div><p class="cz" id="mh" style="text-align:center;min-height:1.4em;margin:6px 0 0"></p></div>`;
     const readQ=()=>talk([['Doplň slovo do věty.','cs'],[x[1].replace('___','…'),'de']]);
@@ -1133,10 +1160,10 @@ function veta(){
   const st=document.getElementById('stage');const list=shuffle(sentFor([cur.id]));
   if(!list.length){st.innerHTML='<div class="board"><p class="q">K tomuto tématu zatím nejsou věty.</p><p class="cz">Věty najdeš u základních témat a v herně ve hře „Doplň větu“.</p></div>';return}
   const t=cur;
-  const g=gapRound(list,{title:'✏️ '+t.cz,onEnd:(score,ok)=>{GAME=null;logH({k:'game',g:'veta',s:score,n:S.name});
+  const g=gapRound(list,{title:'✏️ '+t.cz,back:true,onEnd:(score,ok)=>{GAME=null;logH({k:'game',g:'veta',s:score,n:S.name});
     app.innerHTML=`<div class="board"><div class="prize">✏️</div><p class="q">Hotovo! Napoprvé správně ${ok} z ${list.length}</p><div class="row"><button class="big go" id="again">🔁 Znovu</button><button class="big" id="bk">◀ Zpět k tématu</button><button class="big" id="hr">🎮 Doplň větu v herně</button></div></div>`;
     talk([['Výborně, věty jsou hotové. Napoprvé správně '+ok+' z '+list.length+'.','cs']]);
-    app.querySelector('#again').onclick=()=>{cur=t;mode='veta';topic()};app.querySelector('#bk').onclick=()=>{cur=t;mode='learn';idx=0;topic()};app.querySelector('#hr').onclick=()=>startGame('gap')}});
+    app.querySelector('#again').onclick=()=>{cur=t;mode='veta';topic()};app.querySelector('#bk').onclick=backToTopic;app.querySelector('#hr').onclick=()=>startGame('gap')}});
   GAME={stop:g.stop};
 }
 
@@ -1160,12 +1187,12 @@ function makeCross(pool){
   const rows=shuffle(pool).slice(0,Math.min(6,n)).map(x=>({...x,pos:0}));
   return {sol:null,rows,L:0,cols:Math.max(...rows.map(r=>r.u.length))};
 }
-function crossGame(topics,{title,onEnd}){
+function crossGame(topics,{title,onEnd,back}){
   const cw=makeCross(crossWords(topics));
   if(!cw){app.innerHTML='<div class="board"><p class="q">Pro tohle téma se křížovka nedá sestavit.</p></div>';return {stop(){}}}
-  const R=cw.rows;const val=R.map(r=>Array(r.u.length).fill(''));const done=R.map(()=>false);let hints=0,score=0,cr=0,cc=0,alive=true;
+  const R=cw.rows;const val=R.map(r=>Array(r.u.length).fill(''));const done=R.map(()=>false);let hints=0,score=0,cr=0,cc=0,alive=true,stopped=false;
   const KEYS=[...'QWERTZUIOPÜASDFGHJKLÖÄYXCVBNMß'];
-  app.innerHTML=`<div class="board"><div class="score"><span>${esc(title)}</span><span id="cwp">0 / ${R.length}</span><span>🏅 <span id="sc">0</span></span></div>
+  app.innerHTML=`${back?BACKB:''}<div class="board"><div class="score"><span>${esc(title)}</span><span id="cwp">0 / ${R.length}</span><span>🏅 <span id="sc">0</span></span></div>
   <p class="cz" style="margin:4px 0 10px">Ťukni na obrázek, poslechni si slovo a napiš ho do řádku.${cw.sol?' V barevném sloupci vznikne tajenka!':''}</p>
   <div class="scroll"><div class="cw" id="cw" style="--cols:${cw.cols}">${R.map((r,i)=>`<button class="cwp" data-r="${i}" style="grid-row:${i+1};grid-column:1" aria-label="${esc(r.w[1])}">${r.w[2]}</button>${Array.from({length:cw.cols},(_,c)=>{const k=c-(cw.L-r.pos);return k>=0&&k<r.u.length?`<button class="cwc${cw.sol&&c===cw.L?' sol':''}" data-r="${i}" data-k="${k}" style="grid-row:${i+1};grid-column:${c+2}"></button>`:''}).join('')}`).join('')}</div></div>
   ${cw.sol?`<p class="q" id="tj">Tajenka: <span id="tjw">${'_ '.repeat(cw.sol.u.length)}</span></p>`:''}
@@ -1181,7 +1208,7 @@ function crossGame(topics,{title,onEnd}){
     if(val[r].some(v=>!v))return;
     if(val[r].join('')===R[r].u){done[r]=true;score+=Math.max(4,10-(R[r].h||0)*2);addStar();confetti(8);talk([[R[r].w[0],'de'],[R[r].w[1],'cs']]);
       if(done.every(Boolean)){alive=false;paint();const bonus=cw.sol?20:0;score+=bonus;
-        setTimeout(()=>{if(cw.sol)talk([['Tajenka je','cs'],[cw.sol.w[0],'de'],[cw.sol.w[1],'cs']]);onEnd(score,cw,hints)},1200);return}
+        setTimeout(()=>{if(stopped)return;if(cw.sol)talk([['Tajenka je','cs'],[cw.sol.w[0],'de'],[cw.sol.w[1],'cs']]);onEnd(score,cw,hints)},1200);return}
       sel(done.findIndex(d=>!d),0)}
     else{const row=[...app.querySelectorAll(`.cwc[data-r="${r}"]`)];row.forEach(b=>{const k=+b.dataset.k;if(val[r][k]!==R[r].u[k])b.classList.add('bad')});
       setTimeout(()=>row.forEach(b=>b.classList.remove('bad')),900);talk([['Ještě to není ono. Oprav červená písmenka.','cs']])}
@@ -1206,7 +1233,7 @@ function crossGame(topics,{title,onEnd}){
     else if(e.key.length===1&&/[a-zäöüß]/i.test(e.key)){key(e.key==='ß'?'ß':e.key.toUpperCase())}};
   document.addEventListener('keydown',kd);
   sel(0,0);talk([['Křížovka. Ťukni na obrázek, poslechni si slovo a napiš ho do řádku'+(canMic()?', nebo ho řekni do mikrofonu.':'.')+(cw.sol?' V barevném sloupci vznikne tajenka.':''),'cs']]);
-  return {stop:()=>{alive=false;document.removeEventListener('keydown',kd)}};
+  return {stop:()=>{alive=false;stopped=true;document.removeEventListener('keydown',kd)}};
 }
 function gCross(){
   const ts=shuffle(poolT().filter(t=>crossWords([t]).length>=5));const t=ts[0]||poolT()[0];
@@ -1215,10 +1242,10 @@ function gCross(){
 }
 function krizovka(){
   const t=cur;
-  const g=crossGame([t],{title:'🧩 '+t.cz,onEnd:(score,cw,h)=>{GAME&&GAME.stop();GAME=null;logH({k:'game',g:'krizovka',s:score,n:S.name});
+  const g=crossGame([t],{title:'🧩 '+t.cz,back:true,onEnd:(score,cw,h)=>{GAME&&GAME.stop();GAME=null;logH({k:'game',g:'krizovka',s:score,n:S.name});
     app.innerHTML=`<div class="board"><div class="prize">🧩</div><p class="q">Křížovka vyřešena!</p>${cw.sol?`<div class="word">${wordHTML(cw.sol.w[0])}</div><p class="cz">${esc(cw.sol.w[1])}</p>`:''}<p class="cz">${score} bodů · nápovědy: ${h}</p>
     <div class="row"><button class="big go" id="again">🔁 Nová křížovka</button><button class="big" id="bk">◀ Zpět k tématu</button></div></div>`;
-    app.querySelector('#again').onclick=()=>{cur=t;mode='krizovka';topic()};app.querySelector('#bk').onclick=()=>{cur=t;mode='learn';idx=0;topic()}}});
+    app.querySelector('#again').onclick=()=>{cur=t;mode='krizovka';topic()};app.querySelector('#bk').onclick=backToTopic}});
   GAME={stop:g.stop};
 }
 
@@ -1244,6 +1271,7 @@ function avPick(id,sel){const L=lvlOf(totPts());return `<div class="avg" id="${i
 function bindAvPick(id,cb){app.querySelectorAll('#'+id+' button:not([disabled])').forEach(b=>b.onclick=()=>{app.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.a)})}
 function setAv(a){S.av=a;if(ON.prof){const pl=ON.players.find(x=>x.id===ON.prof.id);if(pl)pl.av=a}save();whoShow()}
 function whoPanel(){
+  nav('who');
   stopGame();cur=null;
   const logged=!!ON.prof;
   app.innerHTML=`<h2 class="t">${curAv()} Kdo hraje?</h2>
@@ -1259,6 +1287,7 @@ function whoPanel(){
   talk([[logged&&ON.players.length>1?'Kdo hraje? Ťukni na své jméno.':'Vyber si obrázek.','cs']]);
 }
 function boards(){
+  nav('boards');
   stopGame();cur=null;
   const gs=GAMES.filter(g=>!NOLB.has(g.id));const md=['🥇','🥈','🥉'];
   app.innerHTML=`<h2 class="t">🏆 Žebříčky</h2><p class="cz" style="margin:6px 0 14px">Nejlepší výsledky v každé hře. Vyber třídu a rozsah slovíček.</p>
@@ -1332,11 +1361,12 @@ async function doSync(){
   const tests={};for(const h of S.hist)if(h.k==='test'){const p=Math.round(h.ok/h.n*100);tests[h.t]=Math.max(tests[h.t]||0,p)}
   const best={};for(const e of S.lb){const k=(e.g||'race')+'|'+entSc(e);best[k]=Math.max(best[k]||0,e.s)}best._pts=totPts();
   const row={stars:S.stars,week_key:isoWeek(),week_stars:weekStars(),best,tests,state:S,updated_at:new Date().toISOString()};
-  const sig=JSON.stringify([row.stars,row.week_key,row.week_stars,best,tests,S.hist.length,S.lb.length,Object.keys(S.stk).length,S.bdg&&S.bdg.length,S.av||'',S.gp||0]);
+  const sig=JSON.stringify([row.stars,row.week_key,row.week_stars,best,tests,S.hist.length,S.lb.length,Object.keys(S.stk).length,S.bdg&&S.bdg.length,S.av||'',S.gp||0,S.rv||{}]);
   if(sig===ON.last)return;
   try{const {error}=await ON.sb.from('players').update(row).eq('id',ON.prof.id);if(!error){ON.last=sig;try{localStorage.setItem('fritz_p_'+ON.prof.id,JSON.stringify(S))}catch(e){}}}catch(e){}
 }
 function account(){
+  nav('account');
   stopGame();cur=null;
   const c=supaCfg();
   if(!c.url||!c.key){
@@ -1346,7 +1376,7 @@ function account(){
     <div class="row" style="justify-content:flex-start"><button class="big go" id="ss">Uložit a připojit</button></div></details></div>`;
     app.querySelector('#ss').onclick=()=>{const u=app.querySelector('#su').value.trim(),k=app.querySelector('#sk').value.trim();if(!/^https:\/\/[a-z0-9.-]+$/i.test(u.replace(/\/$/,''))||k.length<20)return;try{localStorage.setItem('fritz_supa',JSON.stringify({url:u.replace(/\/$/,''),key:k}))}catch(e){}ON.ready=false;initOnline().then(account)};
     talk([['Přihlášení zatím není nastavené.','cs']]);return}
-  if(!ON.ready){app.innerHTML='<div class="board"><p class="q">Načítám…</p></div>';setTimeout(account,500);return}
+  if(!ON.ready){app.innerHTML='<div class="board"><p class="q">Načítám…</p></div>';setTimeout(()=>{if(NAVK==='account')account()},500);return}
   if(ON.err&&!ON.sb){app.innerHTML=`<h2 class="t">👤 Účet</h2><div class="sec"><p>${esc(ON.err)}</p><p class="cz">Bez přihlášení můžeš hrát dál, pokrok se ukládá v tomto zařízení.</p></div>`;return}
   if(!ON.user)return authForm('login');
   if(!ON.prof)return profForm();
@@ -1434,10 +1464,11 @@ function profForm(){
 let CB_TAB='pts';
 async function classBoard(){
   stopGame();cur=null;
-  if(!ON.prof){account();return}
+  if(!ON.prof){account();return}nav('class');
   app.innerHTML=`<h2 class="t">🏫 ${isAll(ON.prof.class_code)?'Společný žebříček':'Žebříček třídy '+esc(ON.prof.class_code)}</h2><div class="board"><p class="q">Načítám…</p></div>`;
   await syncNow();
-  let rows=[];try{const {data,error}=await ON.sb.rpc('class_board',{p_player:ON.prof.id});if(error)throw error;rows=data||[]}catch(e){app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
+  let rows=[];try{const {data,error}=await ON.sb.rpc('class_board',{p_player:ON.prof.id});if(error)throw error;rows=data||[]}catch(e){if(NAVK!=='class')return;app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
+  if(NAVK!=='class')return;
   const tabs=[['pts','🏅 Body celkem'],['week','⭐ Tento týden'],['stars','🌟 Hvězdy'],...GAMES.filter(g=>!NOLB.has(g.id)).map(g=>[g.id,g.em+' '+g.name])];
   const val=r=>CB_TAB==='pts'?((r.best||{})._pts||(r.stars||0)*10):CB_TAB==='week'?r.week_stars:CB_TAB==='stars'?r.stars:((r.best||{})[CB_TAB+'|'+scope()]||0);
   const list=rows.map(r=>({...r,v:+val(r)||0})).sort((a,b)=>b.v-a.v);
@@ -1453,7 +1484,7 @@ async function classBoard(){
 document.getElementById('hernaBtn').onclick=herna;
 document.getElementById('acctBtn').onclick=account;
 document.getElementById('raceBtn').onclick=raceStart;
-document.getElementById('progBtn').onclick=progress;app.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-st]');if(b)soundTest()});
+document.getElementById('progBtn').onclick=progress;app.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-st]');if(b)soundTest();if(e.target.closest&&e.target.closest('[data-back]'))backToTopic()});
 new MutationObserver(()=>{const t=(app.querySelector('h2.t')||{}).textContent||'';const map=[['hernaBtn',/Herna/],['raceBtn',/Soutěž/],['boardsBtn',/Žebříč/],['progBtn',/pokrok|Pokrok/]];let on=app.querySelector('.hero')?'homeBtn':'';for(const [id,re] of map)if(!on&&re.test(t))on=id;document.querySelectorAll('.nav .home-btn').forEach(b=>b.classList.toggle('on',b.id===on))}).observe(app,{childList:true});document.getElementById('boardsBtn').onclick=boards;document.getElementById('whoBtn').onclick=whoPanel;
 const czB=document.getElementById('czBtn');const czShow=()=>{czB.innerHTML='<span class="ic">🇨🇿</span><span class="lbl"> Česky: '+(CZ?'ANO':'NE')+'</span>'+(CZ?'':'<span class="ic" style="margin-left:2px">🔇</span>');czB.setAttribute('aria-pressed',CZ);czB.setAttribute('aria-label','Česky nahlas '+(CZ?'zapnuto':'vypnuto'))};
 czB.onclick=()=>{CZ=!CZ;try{localStorage.setItem('fritzCZ',CZ?'1':'0')}catch(e){}czShow();if(CZ)talk([['Budu mluvit i česky.','cs']])};czShow();
